@@ -1,5 +1,7 @@
 #include "enemy.hpp"
 
+#include <algorithm>
+
 // ENEMY TRACK. Milestone 0 gives you the constructor and Draw. Everything else is yours.
 // Try it with:  ./build/the_last_hand --preview meadow   (the enemy should walk the path)
 
@@ -14,13 +16,22 @@ void Enemy::Update(float dt) {
 }
 
 void Enemy::TakeDamage(float amount, const std::string& damageType) {
-    (void)amount; (void)damageType;
-    // TODO(enemy): lower hp_ using armor and resist (formula in enemy.hpp).
+    if (amount <= 0.0f) return;
+    float resist = 0.0f;
+    const auto it = def_->resist.find(damageType);
+    if (it != def_->resist.end()) {
+        resist = it->second;
+    }
+    const float dealt = std::max(kMinDamageDealt, amount * (1.0f - resist) - def_->armor);
+    hp_ -= dealt;
 }
 
 void Enemy::ApplySlow(float factor, float duration) {
-    (void)factor; (void)duration;
-    // TODO(enemy): see the comment in enemy.hpp (a stronger slow replaces a weaker one).
+    if (factor <= 0.0f || duration <= 0.0f) return;
+    if (slowTimeLeft_ <= 0.0f || factor >= slowFactor_) {
+        slowFactor_ = factor;
+        slowTimeLeft_ = duration;
+    }
 }
 
 void Enemy::Draw(const Assets& assets) const {
