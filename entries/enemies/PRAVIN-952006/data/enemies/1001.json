@@ -1,0 +1,15 @@
+{
+  "id": "1001",
+  "name": "Zanyyy",
+  "author": "PRAVIN-952006",
+  "speed": 80,
+  "hp": 18,
+  "armor": 0,
+  "resist": {
+    "fire": 0.6,
+    "ice": -0.4
+  },
+  "coins": 3,
+  "radius": 11,
+  "color": [220, 60, 20]
+}
