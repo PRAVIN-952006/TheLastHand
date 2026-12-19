@@ -1,0 +1,16 @@
+{
+    "id": "kasa-obake",
+    "name": "Kasa Obake",
+    "author": "prakhar81980",
+    "speed": 80,
+    "hp": 36,
+    "armor": 1,
+    "resist": {
+      "physical": 0.4,
+      "ice": 0.35,
+      "fire": -0.55
+    },
+    "coins": 4,
+    "radius": 16,
+    "color": [205, 95, 45]
+}
