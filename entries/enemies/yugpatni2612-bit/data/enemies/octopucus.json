@@ -1,0 +1,15 @@
+{
+  "id": "octopucus",
+  "name": "Octopucus",
+  "author": "yugpatni2612-bit",
+  "speed": 55,
+  "hp": 70,
+  "armor": 3,
+  "resist": {
+    "ice": 0.4,
+    "fire": -0.5
+  },
+  "coins": 5,
+  "radius": 14,
+  "color": [60, 130, 130]
+}
