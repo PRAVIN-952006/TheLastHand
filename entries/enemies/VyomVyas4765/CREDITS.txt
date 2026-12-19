@@ -1,0 +1,68 @@
+HONEBI (骨火, "bone fire")
+
+Author:  Vyom Vyas
+GitHub:  VyomVyas4765
+
+TOOLS
+- Pixelorama: final sprite, drawn by me - Vyom Vyas
+FOLKLORE SOURCE
+"Honebi" (hone = bone, bi = fire) is a name invented for this entry, not a traditional yokai.
+It is based on two real pieces of folklore:
+
+1. Nogitsune: wild foxes that do not serve the god Inari. They fear blades,
+   dogs and bright light. (Used for: physical weakness)
+   Matthew Meyer, yokai.com, "Nogitsune"
+   https://yokai.com/nogitsune
+
+2. Kitsunebi, "foxfire": ghost lights blamed on foxes. (Used for: the burning
+   bone, the turquoise glow, the fire resistance)
+   Wikipedia, "Kitsunebi", which describes:
+   - Kunmo Tenchiben (Takai Ranzan, Edo period): foxes make fire with a horse
+     bone held in the mouth
+   - Shinshu Hyaku Monogatari (Nagano tales): a bone left glowing turquoise
+     after the fox has gone
+   https://en.wikipedia.org/wiki/Kitsunebi
+
+INSPIRATION (pop culture, not folklore)
+Teen Wolf, Pokemon and Naruto are where my interest in fox spirits came from.
+
+LORE (retold from real Japanese legends, not invented)
+On hillsides in Toyama where no road runs, lights appear at night and draw
+travellers off their path. [1]
+
+In a Nagano tale, someone walks right up to such a light and finds a fox with
+a human bone in its jaws. The fox slips away. The bone it held is left behind,
+glowing turquoise. [2] Edo-period writers agreed: foxes make their fire from
+bones held in the mouth. [3]
+
+In Ishikawa the light can follow you wherever you go. [4] In Izumo, meeting it
+may leave you with a fever. [5] But the people of Iida knew what to do:
+kick it, and it scatters. [6]
+
+That fox, its bone and its fire are Honebi. Fire will not stop it.
+A solid blow will.
+
+LORE REFERENCES
+All are described in Wikipedia, "Kitsunebi", which cites the works below:
+https://en.wikipedia.org/wiki/Kitsunebi
+[1] Tonami, Toyama: Hayashi, 1977
+[2] Shinshu Hyaku Monogatari (Nagano): Kiyohara (ed.), 2009
+[3] Kunmo Tenchiben and Shozan Chomon Kishu: Kanda Sakyo, 1931
+[4] Monzen, Ishikawa: Monzen town survey report, 1991
+[5] Izumo Province: Kiyohara (ed.), 2009
+[6] Iida, Nagano: Miyazawa, 2003
+The last two lines, about Honebi itself, were written for this entry.
+
+DESIGN NOTES
+- Physical weakness: wild foxes fear swords and knives, and in Iida foxfire is
+  scattered with a kick.
+- Fire resistance: it carries foxfire. Equal and opposite to the weakness
+  (+0.5 / -0.5), so its resistances cancel out overall.
+- Armor 2 blunts weak hits but still lets the physical weakness show against
+  a level 1 archer.
+- 84 HP is 42 twice. 42 can be read "shi-ni" (to death) in Japanese.
+- Radius 16 draws the 64x64 sprite at 32x32, an exact half.
+
+OPTIONAL EXTRA RESISTANCES (not in the JSON; the game has no such types yet)
+- "light": -0.5   Bright light frightens a nogitsune.
+- "spirit": 0.5   It is half ghost already.

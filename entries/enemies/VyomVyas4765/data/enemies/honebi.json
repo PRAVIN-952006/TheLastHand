@@ -1,0 +1,15 @@
+{
+  "id": "honebi",
+  "name": "Honebi",
+  "author": "VyomVyas4765",
+  "speed": 60,
+  "hp": 84,
+  "armor": 2,
+  "resist": {
+    "fire": 0.5,
+    "physical": -0.5
+  },
+  "coins": 8,
+  "radius": 16,
+  "color": [143, 134, 224]
+}
