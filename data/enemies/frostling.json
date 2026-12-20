@@ -1,6 +1,11 @@
 {
-  "id": "frostling", "name": "Frostling", "author": "The Last Hand team",
-  "speed": 55, "hp": 16, "coins": 2, "radius": 10,
+  "id": "frostling",
+  "name": "Frostling",
+  "author": "The Last Hand team",
+  "speed": 55,
+  "hp": 16,
+  "coins": 2,
+  "radius": 25,
   "resist": { "ice": 0.7, "fire": -0.3 },
   "color": [150, 210, 240]
 }

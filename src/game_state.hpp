@@ -52,6 +52,13 @@ struct PendingPick {
   bool Active() const { return effect >= 0; }
 };
 
+// A joker the player holds. `counter` is reserved for growing jokers (a later
+// task).
+struct HeldJoker {
+  std::string id;
+  int counter = 0;
+};
+
 struct GameState {
   // Starts level 0 of `run`.
   GameState(const GameData &data, const RunDef &run, unsigned seed);
@@ -88,10 +95,13 @@ struct GameState {
   std::string
       pendingJoker; // a new joker picked while all slots are full, waiting for
                     // the player to choose which joker to replace; "" = none
-  std::vector<std::string>
+  std::vector<HeldJoker>
       jokers; // jokers held (at most kMaxJokers, copies allowed), in pick order
   StatMods globalMods;                      // buffs with target "all"
   std::map<std::string, StatMods> typeMods; // buffs per tower id
+  StatMods waveGlobalMods; // wave-only buffs with target "all", cleared when a
+                           // wave ends
+  std::map<std::string, StatMods> waveTypeMods; // wave-only buffs per tower id
 
   std::mt19937 rng; // all randomness uses this, so a seed replays a run
 

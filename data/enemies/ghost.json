@@ -1,0 +1,11 @@
+{
+  "id": "ghost",
+  "name": "Ghost",
+  "author": "The Last Hand team",
+  "speed": 75,
+  "hp": 15,
+  "coins": 8,
+  "radius": 10,
+  "resist": { "ice": 0.25, "fire": 0.3, "physical": 0.25 },
+  "color": [150, 210, 240]
+}

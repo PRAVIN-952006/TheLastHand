@@ -19,6 +19,8 @@ void StartLevel(GameState &state, int levelIndex) {
   state.offered.clear();
   state.pending = PendingPick{};
   state.pendingJoker.clear();
+  state.waveGlobalMods = StatMods{};
+  state.waveTypeMods.clear();
   // Every tower point starts with the tower the level file names (validated at
   // load time).
   state.slots.clear();
