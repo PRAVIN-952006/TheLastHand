@@ -12,22 +12,78 @@
 #include "game_data.hpp"
 #include "game_state.hpp"
 #include "ui.hpp"
+#include "view.hpp"
+
+namespace {
+
+struct WindowPreset {
+    int width;
+    int height;
+};
+
+constexpr WindowPreset kWindowPresets[] = {
+    {1280, 720},
+    {1920, 1080},
+    {3840, 2160},
+};
+
+void ClampWindowToMonitor(int& width, int& height) {
+    int monitor = GetCurrentMonitor();
+    int monW = GetMonitorWidth(monitor);
+    int monH = GetMonitorHeight(monitor);
+    if (monW <= 0 || monH <= 0) return;
+
+    if (width > monW || height > monH) {
+        float sx = static_cast<float>(monW) / static_cast<float>(width);
+        float sy = static_cast<float>(monH) / static_cast<float>(height);
+        float fit = std::min(sx, sy);
+        width = std::max(480, static_cast<int>(static_cast<float>(width) * fit));
+        height = std::max(270, static_cast<int>(static_cast<float>(height) * fit));
+    }
+}
+
+void ApplyWindowSizeCentered(int width, int height) {
+    ClampWindowToMonitor(width, height);
+    SetWindowSize(width, height);
+    int monitor = GetCurrentMonitor();
+    int monW = GetMonitorWidth(monitor);
+    int monH = GetMonitorHeight(monitor);
+    if (monW > 0 && monH > 0) {
+        int x = std::max(0, (monW - width) / 2);
+        int y = (height < monH - 60) ? std::max(32, (monH - height) / 2) : std::max(0, (monH - height) / 2);
+        SetWindowPosition(x, y);
+    }
+}
+
+int FindPresetIndex(int width, int height) {
+    for (int i = 0; i < 3; ++i) {
+        if (kWindowPresets[i].width == width && kWindowPresets[i].height == height) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+} // namespace
 
 static void PrintUsage() {
     std::cout << "The Last Hand\n"
-                 "Usage: the_last_hand [--validate] [--preview <level-id>] [--assets <folder>] [--seed <n>]\n"
+                 "Usage: the_last_hand [--validate] [--preview <level-id>] [--assets <folder>] [--seed <n>] [--window <size>]\n"
                  "  (no option)            play\n"
                  "  --validate             check every file in data/ and the links between them, exit\n"
                  "  --preview <level-id>   show a level and watch enemies walk it (up/down: enemy), no game\n"
                  "  --assets <folder>      use sprites/ from this folder (default: assets)\n"
                  "  --seed <n>             fixed random seed, so a run can be replayed\n"
-                 "Keys: R restart, TAB next level, F5 reload sprites, Esc quit\n";
+                 "  --window <size>        window size: 720p, 1080p, 4k, or WIDTHxHEIGHT (default: 960x540)\n"
+                 "Keys: R restart, TAB next level, F5 reload sprites, F9 cycle window size, F11 fullscreen, Esc quit\n";
 }
 
 int main(int argc, char** argv) {
     // ---- command line ----
     bool validateOnly = false, haveSeed = false;
     unsigned seed = 0;
+    int windowW = kWorldW, windowH = kWorldH;
+    bool customWindowRequested = false;
     std::string previewId;
     std::string assetsRoot = "assets";
     for (int i = 1; i < argc; ++i) {
@@ -35,6 +91,21 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--preview") && i + 1 < argc) previewId = argv[++i];
         else if (!std::strcmp(argv[i], "--assets") && i + 1 < argc) assetsRoot = argv[++i];
         else if (!std::strcmp(argv[i], "--seed") && i + 1 < argc) { seed = (unsigned)std::strtoul(argv[++i], nullptr, 10); haveSeed = true; }
+        else if (!std::strcmp(argv[i], "--window")) {
+            if (i + 1 >= argc) {
+                std::cerr << "Invalid --window argument: missing size value\n";
+                PrintUsage();
+                return 2;
+            }
+            const char* sizeArg = argv[++i];
+            if (!ParseWindowSize(sizeArg, windowW, windowH)) {
+                std::cerr << "Invalid --window size '" << sizeArg
+                          << "' (expected 720p, 1080p, 4k, or WIDTHxHEIGHT between 320x180 and 7680x4320)\n";
+                PrintUsage();
+                return 2;
+            }
+            customWindowRequested = true;
+        }
         else { PrintUsage(); return 2; }
     }
     bool preview = !previewId.empty();
@@ -74,8 +145,26 @@ int main(int argc, char** argv) {
         if (!found) { std::cerr << "No valid level with id '" << previewId << "'\n"; return 1; }
     }
 
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(kWorldW, kWorldH, "The Last Hand");
+    SetWindowMinSize(480, 270);
+    if (customWindowRequested) {
+        ApplyWindowSizeCentered(windowW, windowH);
+    } else {
+        int clampedW = windowW, clampedH = windowH;
+        ClampWindowToMonitor(clampedW, clampedH);
+        if (clampedW != windowW || clampedH != windowH) {
+            ApplyWindowSizeCentered(clampedW, clampedH);
+        }
+    }
     SetTargetFPS(60);
+
+    int presetIdx = FindPresetIndex(windowW, windowH);
+    int savedWindowW = GetScreenWidth();
+    int savedWindowH = GetScreenHeight();
+    Vector2 initPos = GetWindowPosition();
+    int savedWindowX = static_cast<int>(initPos.x);
+    int savedWindowY = static_cast<int>(initPos.y);
 
     Assets assets(assetsRoot);
     assets.Load();
@@ -100,6 +189,25 @@ int main(int argc, char** argv) {
         float dt = std::min(GetFrameTime(), 0.05f);   // a long hitch must not skip enemies through the path
 
         if (IsKeyPressed(KEY_F5)) assets.Reload();
+        if (IsKeyPressed(KEY_F9)) {
+            if (IsWindowFullscreen()) ToggleFullscreen();
+            presetIdx = (presetIdx + 1) % 3;
+            ApplyWindowSizeCentered(kWindowPresets[presetIdx].width, kWindowPresets[presetIdx].height);
+        }
+        if (IsKeyPressed(KEY_F11)) {
+            if (!IsWindowFullscreen()) {
+                savedWindowW = GetScreenWidth();
+                savedWindowH = GetScreenHeight();
+                Vector2 pos = GetWindowPosition();
+                savedWindowX = static_cast<int>(pos.x);
+                savedWindowY = static_cast<int>(pos.y);
+                ToggleFullscreen();
+            } else {
+                ToggleFullscreen();
+                SetWindowSize(savedWindowW, savedWindowH);
+                SetWindowPosition(savedWindowX, savedWindowY);
+            }
+        }
         if (IsKeyPressed(KEY_R)) startGame();
         if (IsKeyPressed(KEY_TAB)) { curLevel = (curLevel + 1) % run.levels.size(); startGame(); }
 
@@ -118,6 +226,7 @@ int main(int argc, char** argv) {
         }
 
         BeginDrawing();
+        ViewBegin();
         DrawGame(*game, assets);
         if (preview) {
             const EnemyDef& ed = data.enemies[curEnemy];
@@ -125,10 +234,18 @@ int main(int argc, char** argv) {
                      10, 10, 18, RAYWHITE);
             DrawText(TextFormat("Enemy: %s (hp %d, speed %.0f)    up/down: enemy   TAB: next level   F5: reload sprites",
                                 ed.name.c_str(), ed.hp, ed.speed), 10, 34, 16, RAYWHITE);
+            Vector2 wm = WorldMouse();
+            int mx = static_cast<int>(wm.x);
+            int my = static_cast<int>(wm.y);
+            DrawCircleV(wm, 3.0f, RED);
+            DrawCircleLines(mx, my, 7.0f, YELLOW);
+            DrawLine(mx - 10, my, mx + 10, my, YELLOW);
+            DrawLine(mx, my - 10, mx, my + 10, YELLOW);
         } else {
             DrawUi(*game, ui);
-            DrawText("R restart   TAB next level   F5 reload sprites", kWorldW - 330, kWorldH - 22, 14, Fade(RAYWHITE, 0.7f));
+            DrawText("R restart   TAB next level   F5 reload sprites   F9 resize   F11 fullscreen", kWorldW - 490, kWorldH - 22, 14, Fade(RAYWHITE, 0.7f));
         }
+        ViewEnd();
         EndDrawing();
     }
 
