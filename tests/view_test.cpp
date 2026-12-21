@@ -83,6 +83,8 @@ void TestParseWindowSize() {
           "ParseWindowSize rejects 100x100");
     Check(!ParseWindowSize("99999x99999", w, h) && w == 99 && h == 99,
           "ParseWindowSize rejects 99999x99999");
+    Check(!ParseWindowSize("960x5000", w, h) && w == 99 && h == 99,
+          "ParseWindowSize rejects height above 4320");
     Check(!ParseWindowSize("1280x720x", w, h) && w == 99 && h == 99,
           "ParseWindowSize rejects 1280x720x");
     Check(!ParseWindowSize("", w, h) && !ParseWindowSize(nullptr, w, h),

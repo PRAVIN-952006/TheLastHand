@@ -49,8 +49,10 @@ void ApplyWindowSizeCentered(int width, int height) {
     int monW = GetMonitorWidth(monitor);
     int monH = GetMonitorHeight(monitor);
     if (monW > 0 && monH > 0) {
-        int x = std::max(0, (monW - width) / 2);
-        int y = (height < monH - 60) ? std::max(32, (monH - height) / 2) : std::max(0, (monH - height) / 2);
+        Vector2 monPos = GetMonitorPosition(monitor);
+        int x = static_cast<int>(monPos.x) + std::max(0, (monW - width) / 2);
+        int yOffset = (height < monH - 60) ? std::max(32, (monH - height) / 2) : std::max(0, (monH - height) / 2);
+        int y = static_cast<int>(monPos.y) + yOffset;
         SetWindowPosition(x, y);
     }
 }
@@ -191,8 +193,18 @@ int main(int argc, char** argv) {
         if (IsKeyPressed(KEY_F5)) assets.Reload();
         if (IsKeyPressed(KEY_F9)) {
             if (IsWindowFullscreen()) ToggleFullscreen();
-            presetIdx = (presetIdx + 1) % 3;
-            ApplyWindowSizeCentered(kWindowPresets[presetIdx].width, kWindowPresets[presetIdx].height);
+            int curW = GetScreenWidth();
+            int curH = GetScreenHeight();
+            for (int step = 0; step < 3; ++step) {
+                presetIdx = (presetIdx + 1) % 3;
+                int targetW = kWindowPresets[presetIdx].width;
+                int targetH = kWindowPresets[presetIdx].height;
+                ClampWindowToMonitor(targetW, targetH);
+                if (targetW != curW || targetH != curH || step == 2) {
+                    ApplyWindowSizeCentered(targetW, targetH);
+                    break;
+                }
+            }
         }
         if (IsKeyPressed(KEY_F11)) {
             if (!IsWindowFullscreen()) {

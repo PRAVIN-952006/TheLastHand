@@ -29,13 +29,13 @@ bool EqualsIgnoreCase(const char* a, const char* b) {
     return *a == '\0' && *b == '\0';
 }
 
-bool ParsePositiveInt(const std::string& s, int& out) {
+bool ParsePositiveInt(const std::string& s, int maxVal, int& out) {
     if (s.empty()) return false;
     long long val = 0;
     for (unsigned char ch : s) {
         if (!std::isdigit(ch)) return false;
         val = val * 10 + (ch - '0');
-        if (val > kMaxCustomW) return false;
+        if (val > maxVal) return false;
     }
     out = static_cast<int>(val);
     return true;
@@ -97,8 +97,8 @@ bool ParseWindowSize(const char* text, int& width, int& height) {
 
     int w = 0;
     int h = 0;
-    if (!ParsePositiveInt(raw.substr(0, sep), w)) return false;
-    if (!ParsePositiveInt(raw.substr(sep + 1), h)) return false;
+    if (!ParsePositiveInt(raw.substr(0, sep), kMaxCustomW, w)) return false;
+    if (!ParsePositiveInt(raw.substr(sep + 1), kMaxCustomH, h)) return false;
 
     if (w < kMinCustomW || w > kMaxCustomW || h < kMinCustomH || h > kMaxCustomH) {
         return false;
