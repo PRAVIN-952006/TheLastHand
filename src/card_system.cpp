@@ -143,9 +143,24 @@ bool CanChooseTower(const GameState &state, int slot) {
 }
 
 void ApplyEffect(GameState &state, const Effect &effect) {
-  (void)state;
-  (void)effect;
-  // TODO(card): see card_system.hpp.
+  if (effect.type == EffectType::Buff) {
+    StatMods &mods = (effect.target == "all" || effect.target == "any")
+                         ? state.globalMods
+                         : state.typeMods[effect.target];
+    switch (effect.stat) {
+      case BuffStat::Damage:
+        mods.damage *= effect.value;
+        break;
+      case BuffStat::Range:
+        mods.range *= effect.value;
+        break;
+      case BuffStat::FireRate:
+        mods.fireRate *= effect.value;
+        break;
+    }
+  } else if (effect.type == EffectType::CoinMult) {
+    state.coinMult *= effect.value;
+  }
 }
 
 bool ReplaceJoker(GameState &state, int jokerIndex) {
@@ -156,7 +171,22 @@ bool ReplaceJoker(GameState &state, int jokerIndex) {
 }
 
 void RevertEffect(GameState &state, const Effect &effect) {
-  (void)state;
-  (void)effect;
-  // TODO(card): see card_system.hpp.
+  if (effect.type == EffectType::Buff) {
+    StatMods &mods = (effect.target == "all" || effect.target == "any")
+                         ? state.globalMods
+                         : state.typeMods[effect.target];
+    switch (effect.stat) {
+      case BuffStat::Damage:
+        mods.damage /= effect.value;
+        break;
+      case BuffStat::Range:
+        mods.range /= effect.value;
+        break;
+      case BuffStat::FireRate:
+        mods.fireRate /= effect.value;
+        break;
+    }
+  } else if (effect.type == EffectType::CoinMult) {
+    state.coinMult /= effect.value;
+  }
 }
