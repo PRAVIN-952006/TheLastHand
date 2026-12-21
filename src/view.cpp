@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstring>
 #include <string>
 
@@ -13,8 +14,6 @@ constexpr int kMinCustomW = 320;
 constexpr int kMinCustomH = 180;
 constexpr int kMaxCustomW = 7680;
 constexpr int kMaxCustomH = 4320;
-
-RenderTexture2D gWorldTarget{};
 
 bool EqualsIgnoreCase(const char* a, const char* b) {
     if (!a || !b) return false;
@@ -39,12 +38,6 @@ bool ParsePositiveInt(const std::string& s, int maxVal, int& out) {
     }
     out = static_cast<int>(val);
     return true;
-}
-
-void EnsureWorldTarget() {
-    if (gWorldTarget.id != 0) return;
-    gWorldTarget = LoadRenderTexture(kWorldW, kWorldH);
-    SetTextureFilter(gWorldTarget.texture, TEXTURE_FILTER_POINT);
 }
 
 } // namespace
@@ -124,30 +117,25 @@ Vector2 WorldMouse() {
 }
 
 void ViewBegin() {
-    EnsureWorldTarget();
-    BeginTextureMode(gWorldTarget);
-}
-
-void ViewEnd() {
-    EndTextureMode();
-
-    int winW = GetScreenWidth();
-    int winH = GetScreenHeight();
-    ViewRect rect = ComputeView(winW, winH);
+    ViewRect rect = ComputeView(GetScreenWidth(), GetScreenHeight());
 
     ClearBackground(BLACK);
 
-    Rectangle src{
-        0.0f,
-        0.0f,
-        static_cast<float>(gWorldTarget.texture.width),
-        -static_cast<float>(gWorldTarget.texture.height),
-    };
-    Rectangle dst{
-        rect.offset.x,
-        rect.offset.y,
-        static_cast<float>(kWorldW) * rect.scale,
-        static_cast<float>(kWorldH) * rect.scale,
-    };
-    DrawTexturePro(gWorldTarget.texture, src, dst, Vector2{0.0f, 0.0f}, 0.0f, WHITE);
+    int sx = static_cast<int>(std::lround(rect.offset.x));
+    int sy = static_cast<int>(std::lround(rect.offset.y));
+    int sw = std::max(1, static_cast<int>(std::lround(static_cast<float>(kWorldW) * rect.scale)));
+    int sh = std::max(1, static_cast<int>(std::lround(static_cast<float>(kWorldH) * rect.scale)));
+    BeginScissorMode(sx, sy, sw, sh);
+
+    Camera2D cam{};
+    cam.offset = rect.offset;
+    cam.target = Vector2{0.0f, 0.0f};
+    cam.rotation = 0.0f;
+    cam.zoom = rect.scale;
+    BeginMode2D(cam);
+}
+
+void ViewEnd() {
+    EndMode2D();
+    EndScissorMode();
 }
