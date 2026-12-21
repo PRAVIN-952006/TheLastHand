@@ -2,7 +2,7 @@
 
 **You may use AI. You must understand what it wrote.**
 
-AI tools are part of how software is built today, so you can use them in TARTARUS. But OpenCode is about **learning**, and points go to people who understand their work. If you submit code you can't explain, it doesn't count.
+AI tools are part of how software is built today, so you can use them in The Last Hand. But OpenCode is about **learning**, and points go to people who understand their work. If you submit code you can't explain, it doesn't count.
 
 ## ✅ Allowed
 
