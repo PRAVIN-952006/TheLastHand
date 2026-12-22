@@ -49,6 +49,7 @@ add_library(tlh_core STATIC
     # rendering helpers
     src/assets.cpp
     src/path.cpp
+    src/view.cpp
     # game objects and tracks (see the headers in src/)
     src/enemy.cpp
     src/enemy_system.cpp

@@ -28,7 +28,7 @@ void Assets::Load() {
             std::cerr << "Could not load sprite " << file.generic_string() << "\n";
             continue;
         }
-        SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
+        SetTextureFilter(tex, TEXTURE_FILTER_POINT);
         sprites_[file.stem().string()] = tex;
     }
 }
