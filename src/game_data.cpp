@@ -82,7 +82,7 @@ GameData LoadGameData(const std::string& dir, std::vector<std::string>& errors) 
         for (size_t i = 0; i < c.effects.size(); ++i) {
             const Effect& e = c.effects[i];
             std::string where = c.file + ": effect " + std::to_string(i + 1);
-            bool needsTarget = (e.type != EffectType::CoinMult);
+            bool needsTarget = (e.type != EffectType::CoinMult && e.type != EffectType::Coins);
             bool wildcard = (e.target == "all" || e.target == "any");
             if (needsTarget && !wildcard && !d.FindTower(e.target)) {
                 errors.push_back(where + " targets unknown tower '" + e.target + "'");
@@ -92,6 +92,10 @@ GameData LoadGameData(const std::string& dir, std::vector<std::string>& errors) 
                 errors.push_back(where + " changes to unknown tower '" + e.to + "'");
                 ok = false;
             }
+        }
+        if (!c.trigger.tower.empty() && !d.FindTower(c.trigger.tower)) {
+            errors.push_back(c.file + ": trigger.tower references unknown tower '" + c.trigger.tower + "'");
+            ok = false;
         }
         if (ok) d.cards.push_back(c);
     }
