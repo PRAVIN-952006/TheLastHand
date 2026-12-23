@@ -55,6 +55,7 @@ add_library(tlh_core STATIC
     src/enemy_system.cpp
     src/tower_system.cpp
     src/card_system.cpp
+    src/joker_system.cpp
     src/wave_system.cpp
     src/game.cpp
     src/ui.cpp)

@@ -44,6 +44,16 @@ TowerStats EffectiveStats(const GameState &state, const Tower &tower) {
     m.range *= it->second.range;
     m.fireRate *= it->second.fireRate;
   }
+  // Wave-only buffs from wave_start jokers.
+  m.damage *= state.waveGlobalMods.damage;
+  m.range *= state.waveGlobalMods.range;
+  m.fireRate *= state.waveGlobalMods.fireRate;
+  auto waveIt = state.waveTypeMods.find(tower.def->id);
+  if (waveIt != state.waveTypeMods.end()) {
+    m.damage *= waveIt->second.damage;
+    m.range *= waveIt->second.range;
+    m.fireRate *= waveIt->second.fireRate;
+  }
   m.damage *= tower.bonus.damage;
   m.range *= tower.bonus.range;
   m.fireRate *= tower.bonus.fireRate;
