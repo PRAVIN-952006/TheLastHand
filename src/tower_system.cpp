@@ -114,9 +114,53 @@ bool ChangeTowerType(GameState &state, int slot, const std::string &towerId) {
 }
 
 void UpdateTowers(GameState &state, float dt) {
-  (void)state;
-  (void)dt;
-  // TODO(tower): see tower_system.hpp.
+  if (state.phase != Phase::Wave)
+    return;
+
+  for (Slot &slot : state.slots) {
+    if (!slot.tower || !slot.tower->def)
+      continue;
+
+    Tower &tower = *slot.tower;
+    const TowerStats stats = EffectiveStats(state, tower);
+
+    tower.shotFlash = std::max(0.0f, tower.shotFlash - dt);
+    tower.cooldown = std::max(0.0f, tower.cooldown - dt);
+
+    if (tower.cooldown > 0.0f)
+      continue;
+
+    const float rangeSq = stats.range * stats.range;
+    Enemy *target = nullptr;
+    float bestTravelled = -1.0f;
+
+    for (Enemy &enemy : state.enemies) {
+      if (enemy.IsDead())
+        continue;
+      const Vector2 pos = enemy.Position();
+      const float dx = pos.x - slot.pos.x;
+      const float dy = pos.y - slot.pos.y;
+      if (dx * dx + dy * dy > rangeSq)
+        continue;
+
+      const float travelled = enemy.DistanceTravelled();
+      if (!target || travelled > bestTravelled) {
+        target = &enemy;
+        bestTravelled = travelled;
+      }
+    }
+
+    if (!target)
+      continue;
+
+    target->TakeDamage(stats.damage, tower.def->damageType);
+    if (stats.fireRate > 0.0f)
+      tower.cooldown = 1.0f / stats.fireRate;
+    const Vector2 hitPos = target->Position();
+    tower.shotX = hitPos.x;
+    tower.shotY = hitPos.y;
+    tower.shotFlash = 0.1f;
+  }
 }
 
 void DrawTowers(const GameState &state, const Assets &assets) {
