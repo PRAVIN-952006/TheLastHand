@@ -124,23 +124,33 @@ void TestTargetPriorityAndTieBreak(const GameData &data) {
   const TowerDef *archer = data.FindTower("archer");
   const EnemyDef *grunt = data.FindEnemy("grunt");
 
-  // Two enemies in range: the one further along the path is shot.
+  // Two enemies in range: the one further along the path is shot even when
+  // the other enemy is much closer to the tower.
   {
     GameState state(data, data.runs[0], 5);
     state.phase = Phase::Wave;
     state.path = Path({{0.0f, 0.0f}, {400.0f, 0.0f}});
-    state.slots = {MakeSlot(30.0f, 0.0f, archer)};
+    state.slots = {MakeSlot(10.0f, 0.0f, archer)};
     state.enemies.emplace_back(*grunt, state.path);
     state.enemies.emplace_back(*grunt, state.path);
-    // Advance enemy[1] further along the path than enemy[0].
+    // Grunt moves at 60 px/s:
+    // enemy[0] -> x = 12 (2 px from tower, smaller DistanceTravelled)
+    // enemy[1] -> x = 90 (80 px from tower, inside 120 px range, larger DistanceTravelled)
     AdvanceEnemy(state.enemies[0], 0.2f);
-    AdvanceEnemy(state.enemies[1], 0.8f);
+    AdvanceEnemy(state.enemies[1], 1.5f);
+
+    const float dist0 = std::fabs(state.enemies[0].Position().x - 10.0f);
+    const float dist1 = std::fabs(state.enemies[1].Position().x - 10.0f);
+    Check(dist0 < dist1 &&
+              state.enemies[1].DistanceTravelled() >
+                  state.enemies[0].DistanceTravelled(),
+          "Setup: further-along enemy is farther from the tower than the earlier enemy");
 
     const float hp0 = state.enemies[0].Hp();
     const float hp1 = state.enemies[1].Hp();
     UpdateTowers(state, 0.05f);
     Check(Near(state.enemies[0].Hp(), hp0) && state.enemies[1].Hp() < hp1,
-          "Further-along enemy in range is targeted first");
+          "Further-along enemy in range is targeted over closer enemy");
   }
 
   // Tie in DistanceTravelled(): earlier enemy in state.enemies is shot.
