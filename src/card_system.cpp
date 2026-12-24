@@ -173,8 +173,14 @@ bool ChooseTower(GameState &state, int slot) {
   while (++pick.effect < static_cast<int>(card.effects.size())) {
     const Effect &next = card.effects[pick.effect];
     if (next.type == EffectType::LevelUp || next.type == EffectType::Merge ||
-        next.type == EffectType::ChangeTower)
-      return true;
+        next.type == EffectType::ChangeTower) {
+      // Earlier effects can remove the last legal target. Only wait if the
+      // player can actually choose a tower on the updated map.
+      for (int i = 0; i < static_cast<int>(state.slots.size()); ++i) {
+        if (CanChooseTower(state, i)) return true;
+      }
+      continue;
+    }
     ApplyEffect(state, next);
   }
   pick = PendingPick{};
@@ -192,11 +198,10 @@ bool CanChooseTower(const GameState &state, int slot) {
 
   const Effect &effect = card->effects[pick.effect];
   const auto &tower = state.slots[slot].tower;
-  if (!tower || !tower->def || tower->level >= kTowerLevels ||
-      !MatchesTarget(effect.target, tower->def->id))
+  if (!tower || !tower->def || !MatchesTarget(effect.target, tower->def->id))
     return false;
 
-  if (effect.type == EffectType::LevelUp) return true;
+  if (effect.type == EffectType::LevelUp) return tower->level < kTowerLevels;
   if (effect.type == EffectType::ChangeTower)
     return tower->def->id != effect.to && state.data.FindTower(effect.to);
   if (effect.type != EffectType::Merge) return false;
