@@ -25,11 +25,6 @@ std::string EffectName(EffectType type) {
   return "";
 }
 
-// "all" and "any" both mean every tower type, as in ApplyEffect.
-bool IsEveryTower(const std::string &target) {
-  return target == "all" || target == "any";
-}
-
 // Different effects of the card may satisfy the two filters.
 bool MatchesFilters(const JokerTrigger &trigger, const CardDef &card) {
   bool effectOk = trigger.effect.empty();
@@ -37,7 +32,8 @@ bool MatchesFilters(const JokerTrigger &trigger, const CardDef &card) {
   for (const Effect &e : card.effects) {
     if (EffectName(e.type) == trigger.effect)
       effectOk = true;
-    if (e.target == trigger.tower || IsEveryTower(e.target))
+    // "all" (buffs) and "any" (other effects) count for every tower.
+    if (e.target == trigger.tower || e.target == "all" || e.target == "any")
       towerOk = true;
   }
   return effectOk && towerOk;
@@ -52,8 +48,8 @@ void RepeatCard(GameState &state, const CardDef &card, int times) {
 
 // Like ApplyEffect for a buff, but into the mods that end with the wave.
 void ApplyWaveBuff(GameState &state, const Effect &buff) {
-  StatMods &mods = IsEveryTower(buff.target) ? state.waveGlobalMods
-                                             : state.waveTypeMods[buff.target];
+  StatMods &mods = buff.target == "all" ? state.waveGlobalMods
+                                        : state.waveTypeMods[buff.target];
   switch (buff.stat) {
   case BuffStat::Damage:
     mods.damage *= buff.value;
