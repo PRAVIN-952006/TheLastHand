@@ -14,29 +14,51 @@
 
 namespace {
 
-void TestInstantEffects(const GameData &data, const RunDef &run) {
-  GameState state(data, run, 42);
+constexpr unsigned kSeed = 42;
+
+// Copy the effect before adding test cards, which can reallocate data.cards.
+Effect ReadEffect(const GameData &data, const char *id, EffectType type) {
+  const auto *card = data.FindCard(id);
+  CHECK(card && card->effects.size() == 1);
+  CHECK(card->effects.front().type == type);
+  return card->effects.front();
+}
+
+struct TestValues {
+  const TowerDef *archer;
+  const TowerDef *cannon;
+  float fireRate;
+  float coinMult;
+};
+
+void TestInstantEffects(const GameData &data, const RunDef &run, const TestValues &values) {
+  GameState state(data, run, kSeed);
+  const float initialRate = state.globalMods.fireRate;
+  const float initialCoins = state.coinMult;
   state.phase = Phase::WaveReward;
   state.offered = {"drill_any", "battle_cry"};
   CHECK(PickCard(state, 1));
   CHECK(!state.pending.Active());
-  CHECK(state.globalMods.fireRate == 1.1f);
+  CHECK(state.globalMods.fireRate == initialRate * values.fireRate);
 
   state.phase = Phase::LevelReward;
   state.offered = {"test_coins"};
   CHECK(PickCard(state, 0));
   CHECK(!state.pending.Active());
-  CHECK(state.coinMult == 1.5f);
+  CHECK(state.coinMult == initialCoins * values.coinMult);
 }
 
-void TestChoices(const GameData &data, const RunDef &run) {
-  GameState state(data, run, 42);
-  const auto *archer = data.FindTower("archer");
-  const auto *cannon = data.FindTower("cannon");
-  CHECK(archer && cannon);
+void TestChoices(const GameData &data, const RunDef &run, const TestValues &values) {
+  GameState state(data, run, kSeed);
+  const auto [archer, cannon, fireRate, coinMult] = values;
+  const float initialRate = state.globalMods.fireRate;
+  const float initialCoins = state.coinMult;
+  const float expectedRate = initialRate * fireRate;
+  const float expectedCoins = initialCoins * coinMult;
   state.slots = {{{}, Tower{archer, 1}}, {{}, Tower{cannon, 1}},
                  {{}, Tower{archer, kTowerLevels}}, {}};
-  state.slots[2].tower->bonus.damage = 1.25f;
+  const float initialBonus = 1.25f;
+  state.slots[2].tower->bonus.damage = initialBonus;
   state.slots[2].tower->cooldown = 0.5f;
   state.offered = {"test_sequence"};
   const auto rng = state.rng;
@@ -50,12 +72,12 @@ void TestChoices(const GameData &data, const RunDef &run) {
   state.pendingJoker.clear();
   CHECK(!CanChooseTower(state, 0));
   CHECK(!ChooseTower(state, 0));
-  CHECK(!state.pending.Active() && state.globalMods.fireRate == 1.0f);
+  CHECK(!state.pending.Active() && state.globalMods.fireRate == initialRate);
   CHECK(state.phase == Phase::WaveReward && state.offered.size() == 1);
 
   CHECK(PickCard(state, 0));
   CHECK(state.pending.cardId == "test_sequence" && state.pending.effect == 1);
-  CHECK(state.globalMods.fireRate == 1.1f && state.coinMult == 1.0f);
+  CHECK(state.globalMods.fireRate == expectedRate && state.coinMult == initialCoins);
   CHECK(!PickCard(state, 0));
   for (int invalid : {-1, 1, 2, 3, 4}) {
     CHECK(!CanChooseTower(state, invalid));
@@ -65,30 +87,30 @@ void TestChoices(const GameData &data, const RunDef &run) {
   CHECK(state.pending.effect == 1 && state.pending.slots.empty());
   CHECK(state.slots[0].tower->level == 1 && state.slots[1].tower->def == cannon);
   CHECK(state.slots[2].tower->level == kTowerLevels && !state.slots[3].tower);
-  CHECK(state.rng == rng && state.coinMult == 1.0f);
+  CHECK(state.rng == rng && state.coinMult == initialCoins);
 
   CHECK(ChooseTower(state, 0));
   CHECK(state.slots[0].tower->level == 2);
   CHECK(state.pending.effect == 3 && state.pending.slots.empty());
-  CHECK(state.globalMods.fireRate == 1.1f && state.coinMult == 1.5f);
+  CHECK(state.globalMods.fireRate == expectedRate && state.coinMult == expectedCoins);
   CHECK(!CanChooseTower(state, 1)); // Already a cannon.
   CHECK(CanChooseTower(state, 0));
   CHECK(CanChooseTower(state, 2)); // Changing type does not raise the level.
   CHECK(ChooseTower(state, 2));
   CHECK(state.slots[2].tower->def == cannon);
   CHECK(state.slots[2].tower->level == kTowerLevels);
-  CHECK(state.slots[2].tower->bonus.damage == 1.25f);
+  CHECK(state.slots[2].tower->bonus.damage == initialBonus);
   CHECK(state.slots[2].tower->cooldown == 0.0f);
   CHECK(state.slots[0].tower->def == archer && state.slots[0].tower->level == 2);
-  CHECK(state.globalMods.fireRate == 1.1f && state.coinMult == 1.5f);
+  CHECK(state.globalMods.fireRate == expectedRate && state.coinMult == expectedCoins);
   CHECK(!state.pending.Active() && state.pending.slots.empty());
   CHECK(!ChooseTower(state, 0));
 }
 
-void TestFollowUpEffects(const GameData &data, const RunDef &run) {
-  const auto *archer = data.FindTower("archer");
-  CHECK(archer);
-  GameState state(data, run, 42);
+void TestFollowUpEffects(const GameData &data, const RunDef &run, const TestValues &values) {
+  const auto *archer = values.archer;
+  GameState state(data, run, kSeed);
+  const float expectedRate = state.globalMods.fireRate * values.fireRate;
   state.phase = Phase::WaveReward;
   state.slots = {{{}, Tower{archer, kTowerLevels - 1}}};
   state.offered = {"test_double_upgrade"};
@@ -116,16 +138,14 @@ void TestFollowUpEffects(const GameData &data, const RunDef &run) {
   CHECK(PickCard(state, 0) && ChooseTower(state, 0) && ChooseTower(state, 1));
   CHECK(!state.slots[1].tower && state.slots[0].tower->level == 2);
   CHECK(state.pending.effect == 3 && state.pending.slots.empty());
-  const float buff = data.FindCard("battle_cry")->effects.front().value;
-  CHECK(state.globalMods.fireRate == buff);
+  CHECK(state.globalMods.fireRate == expectedRate);
   CHECK(ChooseTower(state, 0));
-  CHECK(!state.pending.Active() && state.globalMods.fireRate == buff);
-  CHECK(state.slots[0].tower->def == data.FindTower("cannon"));
+  CHECK(!state.pending.Active() && state.globalMods.fireRate == expectedRate);
+  CHECK(state.slots[0].tower->def == values.cannon);
 }
 
-void TestMerge(const GameData &data, const RunDef &run) {
-  GameState state(data, run, 42);
-  const auto *archer = data.FindTower("archer");
+void TestMerge(const GameData &data, const RunDef &run, const TowerDef *archer) {
+  GameState state(data, run, kSeed);
   state.slots = {{{}, Tower{archer, 1}}, {{}, Tower{archer, 1}},
                  {{}, Tower{archer, 2}}, {{}, Tower{archer, kTowerLevels}},
                  {{}, Tower{archer, kTowerLevels}}};
@@ -153,7 +173,7 @@ void TestWavePool(const GameData &data, const RunDef &run) {
   const auto cards = data.CardsInPool(kPoolWave);
   CHECK(!cards.empty());
   for (const CardDef *card : cards) {
-    GameState state(data, run, 42);
+    GameState state(data, run, kSeed);
     state.slots.clear();
     for (const auto &type : data.towers) {
       for (int i = 0; i < 2 * kMaxCardEffects; ++i)
@@ -186,33 +206,34 @@ int main() {
   CHECK(run);
   TestWavePool(data, *run);
 
-  // The shipped coin multiplier is on a joker. Exercise it as a wave effect
-  // without changing the data files or depending on the joker implementation.
-  CardDef coins = *data.FindCard("joker_gold_rush");
-  coins.id = "test_coins";
-  coins.pool = kPoolWave;
-  CardDef sequence = *data.FindCard("battle_cry");
-  sequence.id = "test_sequence";
-  Effect level = data.FindCard("drill_any")->effects.front();
-  level.target = "archer";
-  sequence.effects.push_back(level);
-  sequence.effects.push_back(coins.effects.front());
-  sequence.effects.push_back(data.FindCard("to_cannon")->effects.front());
-  CardDef upgrades = *data.FindCard("drill_any");
-  upgrades.id = "test_double_upgrade";
-  upgrades.effects.push_back(level);
-  CardDef merges = *data.FindCard("merge_basic");
-  merges.id = "test_merge_sequence";
-  merges.effects.push_back(data.FindCard("merge_basic")->effects.front());
-  merges.effects.push_back(data.FindCard("battle_cry")->effects.front());
-  merges.effects.push_back(data.FindCard("to_cannon")->effects.front());
-  data.cards.push_back(upgrades);
-  data.cards.push_back(merges);
-  data.cards.push_back(coins);
-  data.cards.push_back(sequence);
-  TestInstantEffects(data, *run);
-  TestFollowUpEffects(data, *run);
-  TestChoices(data, *run);
-  TestMerge(data, *run);
+  const Effect buff = ReadEffect(data, "battle_cry", EffectType::Buff);
+  const Effect coins = ReadEffect(data, "joker_gold_rush", EffectType::CoinMult);
+  const Effect level = ReadEffect(data, "drill_any", EffectType::LevelUp);
+  const Effect change = ReadEffect(data, "to_cannon", EffectType::ChangeTower);
+  const Effect merge = ReadEffect(data, "merge_basic", EffectType::Merge);
+  const TestValues values{data.FindTower("archer"), data.FindTower("cannon"),
+                          buff.value, coins.value};
+  CHECK(values.archer && values.cannon);
+  CHECK(buff.stat == BuffStat::FireRate && change.to == values.cannon->id);
+  Effect levelArcher = level;
+  levelArcher.target = values.archer->id;
+
+  // Exercise the joker's coin multiplier and compound effects as wave cards.
+  auto addWaveCard = [&](const char *id, const std::vector<Effect> &effects) {
+    CardDef card;
+    card.id = id;
+    card.pool = kPoolWave;
+    card.effects = effects;
+    data.cards.push_back(card);
+  };
+  addWaveCard("test_coins", {coins});
+  addWaveCard("test_sequence", {buff, levelArcher, coins, change});
+  addWaveCard("test_double_upgrade", {level, levelArcher});
+  addWaveCard("test_merge_sequence", {merge, merge, buff, change});
+
+  TestInstantEffects(data, *run, values);
+  TestFollowUpEffects(data, *run, values);
+  TestChoices(data, *run, values);
+  TestMerge(data, *run, values.archer);
   return 0;
 }
