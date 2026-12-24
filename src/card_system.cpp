@@ -1,4 +1,6 @@
 #include "card_system.hpp"
+#include "game.hpp"
+#include "joker_system.hpp"
 #include "tower_system.hpp"
 
 #include <cstdint>
@@ -122,23 +124,95 @@ void OfferCards(GameState &state, const std::string &pool, int count) {
 }
 
 bool PickCard(GameState &state, int index) {
-  (void)state;
-  (void)index;
-  // TODO(card): see card_system.hpp.
-  return false;
+  if ((state.phase != Phase::WaveReward && state.phase != Phase::LevelReward) ||
+      state.pending.Active() || !state.pendingJoker.empty() || index < 0 ||
+      index >= static_cast<int>(state.offered.size()))
+    return false;
+
+  const CardDef *picked = state.data.FindCard(state.offered[index]);
+  if (!picked) return false;
+  const CardDef &card = *picked;
+  if (card.pool == kPoolLevelEnd) {
+    // The joker track supplies this command.
+    bool PickJoker(GameState &, const CardDef &);
+    return PickJoker(state, card);
+  }
+
+  for (int i = 0; i < static_cast<int>(card.effects.size()); ++i) {
+    const Effect &effect = card.effects[i];
+    if (effect.type == EffectType::LevelUp || effect.type == EffectType::Merge ||
+        effect.type == EffectType::ChangeTower) {
+      state.pending = {card.id, i, {}};
+      return true;
+    }
+    ApplyEffect(state, effect);
+  }
+  FireJokers(state, {JokerEvent::CardPlayed, &card});
+  FinishReward(state);
+  return true;
 }
 
 bool ChooseTower(GameState &state, int slot) {
-  (void)state;
-  (void)slot;
-  // TODO(card): see card_system.hpp.
-  return false;
+  if (!CanChooseTower(state, slot)) return false;
+
+  PendingPick &pick = state.pending;
+  const CardDef &card = *state.data.FindCard(pick.cardId);
+  const Effect &effect = card.effects[pick.effect];
+  pick.slots.push_back(slot);
+  if (effect.type == EffectType::Merge && pick.slots.size() == 1) return true;
+
+  if (effect.type == EffectType::LevelUp)
+    LevelUpTower(state, slot);
+  else if (effect.type == EffectType::ChangeTower)
+    ChangeTowerType(state, slot, effect.to);
+  else
+    MergeTowers(state, pick.slots[0], pick.slots[1], effect);
+
+  // Resume after the completed effect, without replaying earlier buffs.
+  pick.slots.clear();
+  while (++pick.effect < static_cast<int>(card.effects.size())) {
+    const Effect &next = card.effects[pick.effect];
+    if (next.type == EffectType::LevelUp || next.type == EffectType::Merge ||
+        next.type == EffectType::ChangeTower) {
+      // Earlier effects can remove the last legal target. Only wait if the
+      // player can actually choose a tower on the updated map.
+      for (int i = 0; i < static_cast<int>(state.slots.size()); ++i) {
+        if (CanChooseTower(state, i)) return true;
+      }
+      continue;
+    }
+    ApplyEffect(state, next);
+  }
+  pick = PendingPick{};
+  FireJokers(state, {JokerEvent::CardPlayed, &card});
+  FinishReward(state);
+  return true;
 }
 
 bool CanChooseTower(const GameState &state, int slot) {
-  (void)state;
-  (void)slot;
-  // TODO(card): see card_system.hpp.
+  const PendingPick &pick = state.pending;
+  if (!pick.Active() || slot < 0 || slot >= static_cast<int>(state.slots.size()))
+    return false;
+  const CardDef *card = state.data.FindCard(pick.cardId);
+  if (!card || pick.effect >= static_cast<int>(card->effects.size())) return false;
+
+  const Effect &effect = card->effects[pick.effect];
+  const auto &tower = state.slots[slot].tower;
+  if (!tower || !tower->def || !MatchesTarget(effect.target, tower->def->id))
+    return false;
+
+  if (effect.type == EffectType::LevelUp) return tower->level < kTowerLevels;
+  if (effect.type == EffectType::ChangeTower)
+    return tower->def->id != effect.to && state.data.FindTower(effect.to);
+  if (effect.type != EffectType::Merge) return false;
+  if (!pick.slots.empty()) return CanMerge(state, pick.slots.front(), slot);
+
+  // There is no cancel action, so the first tower must have a legal partner.
+  for (int other = 0; other < static_cast<int>(state.slots.size()); ++other) {
+    if (CanMerge(state, slot, other) &&
+        MatchesTarget(effect.target, state.slots[other].tower->def->id))
+      return true;
+  }
   return false;
 }
 
