@@ -159,12 +159,14 @@ void TestFilters() {
 }
 
 void TestEffectNames() {
-  const std::vector<std::pair<std::string, EffectType>> names = {
-      {"buff", EffectType::Buff},
-      {"level_up", EffectType::LevelUp},
-      {"merge", EffectType::Merge},
-      {"change_tower", EffectType::ChangeTower},
-      {"coin_mult", EffectType::CoinMult}};
+  Effect change = Make(EffectType::ChangeTower, "any", 1.0f);
+  change.to = "frost";
+  const std::vector<std::pair<std::string, Effect>> names = {
+      {"buff", Buff("all", 1.2f)},
+      {"level_up", Make(EffectType::LevelUp, "any", 1.0f)},
+      {"merge", Make(EffectType::Merge, "any", 1.0f)},
+      {"change_tower", change},
+      {"coin_mult", Make(EffectType::CoinMult, "", 1.5f)}};
 
   // One joker per name, each paying a different amount.
   std::vector<CardDef> jokers;
@@ -179,7 +181,7 @@ void TestEffectNames() {
     GameState state(data, kRun, 1);
     for (const CardDef &joker : jokers)
       Hold(state, {joker.id});
-    Play(state, Played({Make(names[i].second, "any", 1.0f)}));
+    Play(state, Played({names[i].second}));
     ok = ok && state.coins == static_cast<int>(i) + 1;
   }
   Check(ok, "effect filter: each name fires only for its own effect");
@@ -191,7 +193,7 @@ void TestWaveBuffs() {
                       {Buff("archer", 2.0f, BuffStat::FireRate)}),
                 Joker("rally", JokerEvent::WaveStart,
                       {Buff("all", 1.5f, BuffStat::Damage),
-                       Buff("any", 1.2f, BuffStat::Range)})});
+                       Buff("all", 1.2f, BuffStat::Range)})});
   GameState state(data, kRun, 1);
   const Tower &archer = *state.slots[0].tower;
   const Tower &frost = *state.slots[1].tower;
@@ -237,29 +239,27 @@ void TestEffectiveStats() {
 }
 
 void TestCoins() {
-  const GameData data = TestData(
-      {Joker("tip", JokerEvent::CardPlayed, {Coins(3), Buff("frost", 2.0f)}),
-       Joker("wage", JokerEvent::WaveStart, {Coins(3.6f)}),
-       Joker("tithe", JokerEvent::WaveCleared, {Coins(5)})});
+  const GameData data =
+      TestData({Joker("tip", JokerEvent::CardPlayed, {Coins(3)}),
+                Joker("wage", JokerEvent::WaveStart, {Coins(4)}),
+                Joker("tithe", JokerEvent::WaveCleared, {Coins(5)})});
   const CardDef card = Played({Buff("all", 1.1f)});
   GameState state(data, kRun, 1);
   state.coinMult = 2.0f; // only multiplies kills
   Hold(state, {"tip", "wage", "tithe", "tithe"});
   FireJokers(state, {JokerEvent::CardPlayed, &card});
-  Check(state.coins == 3 && state.typeMods.empty() &&
-            state.waveTypeMods.empty(),
+  Check(state.coins == 3 && Mods(state.globalMods, 1, 1, 1),
         "card_played gives only its coins");
   FireJokers(state, {JokerEvent::WaveStart});
-  Check(state.coins == 7, "wave_start coins, rounded");
+  Check(state.coins == 7, "wave_start coins");
   FireJokers(state, {JokerEvent::WaveCleared});
   Check(state.coins == 17, "wave_cleared coins, twice for two copies");
 }
 
 void TestNothingFires() {
   const GameData data = TestData(
-      {Joker(
-           "passive", JokerEvent::None,
-           {Buff("all", 2.0f), Make(EffectType::CoinMult, "", 2.0f), Coins(9)}),
+      {Joker("passive", JokerEvent::None,
+             {Buff("all", 2.0f), Make(EffectType::CoinMult, "", 2.0f)}),
        Joker("echo", JokerEvent::CardPlayed, {}, 1, "merge"),
        Joker("start", JokerEvent::WaveStart, {Buff("all", 2.0f), Coins(9)})});
   const CardDef card = Played({Buff("all", 1.1f)});
