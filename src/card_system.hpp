@@ -105,3 +105,19 @@ void ApplyEffect(GameState &state, const Effect &effect);
 //
 //
 void RevertEffect(GameState &state, const Effect &effect);
+
+// The joker part of PickCard (pool level_end). PickCard has already checked the
+// move. Every pick is a new copy, even if the joker is already held.
+//   * state.jokers.size() < kMaxJokers: add HeldJoker{id, 0} to state.jokers. A
+//   passive joker (no
+//     trigger) also applies its effects now (ApplyEffect). A triggered joker
+//     applies nothing yet. Then FinishReward(state).
+//   * all kMaxJokers slots are full: nothing happens yet. The card id waits in
+//   state.pendingJoker
+//     until the player chooses a joker to replace (ReplaceJoker).
+// Picking a joker does not fire CardPlayed. Always returns true.
+//
+//
+//
+//
+bool PickJoker(GameState &state, const CardDef &card);

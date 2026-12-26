@@ -9,7 +9,8 @@
 namespace {
 
 // Cross-compiler deterministic uniform integer in [0, bound - 1] using
-// std::mt19937 directly (whose 32-bit sequence is standardized across compilers).
+// std::mt19937 directly (whose 32-bit sequence is standardized across
+// compilers).
 int RandomInt(std::mt19937 &rng, int bound) {
   const uint64_t range = static_cast<uint64_t>(bound);
   const uint64_t limit = (uint64_t{1} << 32) - ((uint64_t{1} << 32) % range);
@@ -26,51 +27,55 @@ bool MatchesTarget(const std::string &target, const std::string &towerId) {
 
 bool IsEffectUsable(const GameState &state, const Effect &effect) {
   switch (effect.type) {
-    case EffectType::CoinMult:
-      return true;
+  case EffectType::CoinMult:
+    return true;
 
-    case EffectType::Buff:
-      for (const Slot &slot : state.slots) {
-        if (!slot.tower || !slot.tower->def) continue;
-        if (MatchesTarget(effect.target, slot.tower->def->id)) {
-          return true;
-        }
+  case EffectType::Buff:
+    for (const Slot &slot : state.slots) {
+      if (!slot.tower || !slot.tower->def)
+        continue;
+      if (MatchesTarget(effect.target, slot.tower->def->id)) {
+        return true;
       }
-      return false;
-
-    case EffectType::LevelUp:
-      for (const Slot &slot : state.slots) {
-        if (!slot.tower || !slot.tower->def) continue;
-        if (MatchesTarget(effect.target, slot.tower->def->id) &&
-            slot.tower->level < kTowerLevels) {
-          return true;
-        }
-      }
-      return false;
-
-    case EffectType::Merge: {
-      const int numSlots = static_cast<int>(state.slots.size());
-      for (int i = 0; i < numSlots; ++i) {
-        for (int j = i + 1; j < numSlots; ++j) {
-          if (!CanMerge(state, i, j)) continue;
-          if (MatchesTarget(effect.target, state.slots[i].tower->def->id) ||
-              MatchesTarget(effect.target, state.slots[j].tower->def->id)) {
-            return true;
-          }
-        }
-      }
-      return false;
     }
+    return false;
 
-    case EffectType::ChangeTower:
-      for (const Slot &slot : state.slots) {
-        if (!slot.tower || !slot.tower->def) continue;
-        const std::string &id = slot.tower->def->id;
-        if (MatchesTarget(effect.target, id) && id != effect.to) {
+  case EffectType::LevelUp:
+    for (const Slot &slot : state.slots) {
+      if (!slot.tower || !slot.tower->def)
+        continue;
+      if (MatchesTarget(effect.target, slot.tower->def->id) &&
+          slot.tower->level < kTowerLevels) {
+        return true;
+      }
+    }
+    return false;
+
+  case EffectType::Merge: {
+    const int numSlots = static_cast<int>(state.slots.size());
+    for (int i = 0; i < numSlots; ++i) {
+      for (int j = i + 1; j < numSlots; ++j) {
+        if (!CanMerge(state, i, j))
+          continue;
+        if (MatchesTarget(effect.target, state.slots[i].tower->def->id) ||
+            MatchesTarget(effect.target, state.slots[j].tower->def->id)) {
           return true;
         }
       }
-      return false;
+    }
+    return false;
+  }
+
+  case EffectType::ChangeTower:
+    for (const Slot &slot : state.slots) {
+      if (!slot.tower || !slot.tower->def)
+        continue;
+      const std::string &id = slot.tower->def->id;
+      if (MatchesTarget(effect.target, id) && id != effect.to) {
+        return true;
+      }
+    }
+    return false;
   }
   return false;
 }
@@ -87,11 +92,12 @@ bool IsCardUsable(const GameState &state, const CardDef &card) {
   return true;
 }
 
-}  // namespace
+} // namespace
 
 void OfferCards(GameState &state, const std::string &pool, int count) {
   state.offered.clear();
-  if (count <= 0) return;
+  if (count <= 0)
+    return;
 
   std::vector<const CardDef *> candidates;
   for (const CardDef *card : state.data.CardsInPool(pool)) {
@@ -105,7 +111,8 @@ void OfferCards(GameState &state, const std::string &pool, int count) {
     for (const CardDef *card : candidates) {
       totalWeight += card->weight;
     }
-    if (totalWeight <= 0) break;
+    if (totalWeight <= 0)
+      break;
 
     int roll = RandomInt(state.rng, totalWeight);
 
@@ -222,15 +229,15 @@ void ApplyEffect(GameState &state, const Effect &effect) {
                          ? state.globalMods
                          : state.typeMods[effect.target];
     switch (effect.stat) {
-      case BuffStat::Damage:
-        mods.damage *= effect.value;
-        break;
-      case BuffStat::Range:
-        mods.range *= effect.value;
-        break;
-      case BuffStat::FireRate:
-        mods.fireRate *= effect.value;
-        break;
+    case BuffStat::Damage:
+      mods.damage *= effect.value;
+      break;
+    case BuffStat::Range:
+      mods.range *= effect.value;
+      break;
+    case BuffStat::FireRate:
+      mods.fireRate *= effect.value;
+      break;
     }
   } else if (effect.type == EffectType::CoinMult) {
     state.coinMult *= effect.value;
@@ -244,21 +251,28 @@ bool ReplaceJoker(GameState &state, int jokerIndex) {
   return false;
 }
 
+bool PickJoker(GameState &state, const CardDef &card) {
+  (void)state;
+  (void)card;
+  // TODO(card): see card_system.hpp.
+  return false;
+}
+
 void RevertEffect(GameState &state, const Effect &effect) {
   if (effect.type == EffectType::Buff) {
     StatMods &mods = (effect.target == "all" || effect.target == "any")
                          ? state.globalMods
                          : state.typeMods[effect.target];
     switch (effect.stat) {
-      case BuffStat::Damage:
-        mods.damage /= effect.value;
-        break;
-      case BuffStat::Range:
-        mods.range /= effect.value;
-        break;
-      case BuffStat::FireRate:
-        mods.fireRate /= effect.value;
-        break;
+    case BuffStat::Damage:
+      mods.damage /= effect.value;
+      break;
+    case BuffStat::Range:
+      mods.range /= effect.value;
+      break;
+    case BuffStat::FireRate:
+      mods.fireRate /= effect.value;
+      break;
     }
   } else if (effect.type == EffectType::CoinMult) {
     state.coinMult /= effect.value;
