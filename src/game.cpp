@@ -1,7 +1,10 @@
 #include "game.hpp"
 
-#include "tower_system.hpp" // DrawTowers
-#include "wave_system.hpp"  // StartWave (for PressStart)
+#include "card_system.hpp"  // OfferCards
+#include "enemy_system.hpp" // UpdateEnemies
+#include "joker_system.hpp" // FireJokers, ClearWaveMods
+#include "tower_system.hpp" // DrawTowers, UpdateTowers
+#include "wave_system.hpp"  // StartWave, UpdateSpawner, WaveFinished
 
 GameState::GameState(const GameData &d, const RunDef &r, unsigned seed)
     : data(d), run(r), path(std::vector<Vector2>{}), rng(seed) {
@@ -33,20 +36,63 @@ void StartLevel(GameState &state, int levelIndex) {
 }
 
 bool PressStart(GameState &state) {
-  (void)state;
-  // TODO(game logic): see game.hpp (StartWave is in wave_system.hpp).
-  return false;
+  if (state.phase != Phase::Ready) {
+    return false;
+  }
+  StartWave(state);
+  FireJokers(state, {JokerEvent::WaveStart, nullptr});
+  return true;
 }
 
 void UpdateGame(GameState &state, float dt) {
-  (void)state;
-  (void)dt;
-  // TODO(game logic): the phase machine, see game.hpp.
+  if (state.phase != Phase::Wave) {
+    return;
+  }
+
+  UpdateSpawner(state, dt);
+  UpdateEnemies(state, dt);
+  UpdateTowers(state, dt);
+
+  if (state.lives <= 0) {
+    ClearWaveMods(state);
+    state.phase = Phase::Lost;
+    return;
+  }
+
+  if (WaveFinished(state)) {
+    FireJokers(state, {JokerEvent::WaveCleared, nullptr});
+    ClearWaveMods(state);
+    ++state.wave;
+
+    if (state.wave < state.TotalWaves()) {
+      OfferCards(state, kPoolWave, state.run.offerCount);
+      state.phase = Phase::WaveReward;
+    } else {
+      OfferCards(state, kPoolLevelEnd, state.run.offerCount);
+      state.phase = Phase::LevelReward;
+    }
+
+    if (state.offered.empty()) {
+      FinishReward(state);
+    }
+  }
 }
 
 void FinishReward(GameState &state) {
-  (void)state;
-  // TODO(game logic): see game.hpp.
+  const Phase previousPhase = state.phase;
+  state.offered.clear();
+  state.pending = PendingPick{};
+  state.pendingJoker.clear();
+
+  if (previousPhase == Phase::WaveReward) {
+    state.phase = Phase::Ready;
+  } else if (previousPhase == Phase::LevelReward) {
+    if (state.levelIndex + 1 < static_cast<int>(state.run.levels.size())) {
+      StartLevel(state, state.levelIndex + 1);
+    } else {
+      state.phase = Phase::Won;
+    }
+  }
 }
 
 void DrawGame(const GameState &state, const Assets &assets) {
