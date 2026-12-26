@@ -237,6 +237,95 @@ void TestEmptyOfferSkipsReward() {
   assert(state.offered.empty());
 }
 
+void TestJokerWaveStartAndWaveCleared() {
+  auto makeJokerData = []() {
+    GameData data = LoadValidData();
+
+    CardDef onStart;
+    onStart.id = "test_joker_wave_start";
+    onStart.name = "Test Wave Start";
+    onStart.pool = kPoolLevelEnd;
+    onStart.trigger.on = JokerEvent::WaveStart;
+    Effect startCoins;
+    startCoins.type = EffectType::Coins;
+    startCoins.value = 15.0f;
+    Effect startGlobalBuff;
+    startGlobalBuff.type = EffectType::Buff;
+    startGlobalBuff.target = "all";
+    startGlobalBuff.stat = BuffStat::Damage;
+    startGlobalBuff.value = 1.5f;
+    Effect startTypeBuff;
+    startTypeBuff.type = EffectType::Buff;
+    startTypeBuff.target = "archer";
+    startTypeBuff.stat = BuffStat::FireRate;
+    startTypeBuff.value = 1.25f;
+    onStart.effects = {startCoins, startGlobalBuff, startTypeBuff};
+
+    CardDef onClear;
+    onClear.id = "test_joker_wave_cleared";
+    onClear.name = "Test Wave Cleared";
+    onClear.pool = kPoolLevelEnd;
+    onClear.trigger.on = JokerEvent::WaveCleared;
+    Effect clearCoins;
+    clearCoins.type = EffectType::Coins;
+    clearCoins.value = 25.0f;
+    onClear.effects = {clearCoins};
+
+    data.cards.push_back(onStart);
+    data.cards.push_back(onClear);
+    return data;
+  };
+
+  // Run 1: baseline without jokers (same seed & tower) to isolate enemy kill coins.
+  GameData baseData = makeJokerData();
+  GameState baseState(baseData, baseData.runs[0], 42);
+  TowerDef strongBase = MakeStrongTowerDef(*baseState.slots[0].tower->def);
+  baseState.slots[0].tower->def = &strongBase;
+  assert(PressStart(baseState));
+  RunUntilPhaseLeavesWave(baseState);
+  const int killCoins = baseState.coins;
+
+  // Run 2: with WaveStart and WaveCleared jokers equipped.
+  GameData data = makeJokerData();
+  GameState state(data, data.runs[0], 42);
+  TowerDef strong = MakeStrongTowerDef(*state.slots[0].tower->def);
+  state.slots[0].tower->def = &strong;
+  state.jokers.push_back(HeldJoker{"test_joker_wave_start", 0});
+  state.jokers.push_back(HeldJoker{"test_joker_wave_cleared", 0});
+
+  assert(PressStart(state));
+  assert(state.coins == 15);
+  assert(state.waveGlobalMods.damage == 1.5f);
+  assert(state.waveTypeMods.count("archer") == 1);
+  assert(state.waveTypeMods["archer"].fireRate == 1.25f);
+
+  RunUntilPhaseLeavesWave(state);
+  assert(state.phase == Phase::WaveReward);
+  assert(state.coins == killCoins + 15 + 25);
+  assert(state.waveGlobalMods.damage == 1.0f);
+  assert(state.waveTypeMods.empty());
+
+  // Run 3: losing a wave fires WaveStart, does NOT fire WaveCleared, and clears wave mods.
+  GameState loseState(data, data.runs[0], 42);
+  for (Slot &slot : loseState.slots) {
+    slot.tower.reset();
+  }
+  loseState.lives = 1;
+  loseState.jokers.push_back(HeldJoker{"test_joker_wave_start", 0});
+  loseState.jokers.push_back(HeldJoker{"test_joker_wave_cleared", 0});
+
+  assert(PressStart(loseState));
+  assert(loseState.coins == 15);
+  assert(loseState.waveGlobalMods.damage == 1.5f);
+  assert(!loseState.waveTypeMods.empty());
+
+  RunUntilPhaseLeavesWave(loseState);
+  assert(loseState.phase == Phase::Lost);
+  assert(loseState.coins == 15);
+  assert(loseState.waveGlobalMods.damage == 1.0f);
+  assert(loseState.waveTypeMods.empty());
+}
+
 } // namespace
 
 int main() {
@@ -246,6 +335,7 @@ int main() {
   TestWaveClearRewardAndFinishReward();
   TestLevelEndRewardAdvanceAndWin();
   TestEmptyOfferSkipsReward();
+  TestJokerWaveStartAndWaveCleared();
   std::cout << "game_loop_test passed\n";
   return 0;
 }
